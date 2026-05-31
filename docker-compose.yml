@@ -1,0 +1,30 @@
+services:
+  web:
+    build: .  # Сборка из Dockerfile в текущей директории
+    container_name: sunnyfootball_web
+    restart: unless-stopped
+    networks:
+      - web
+    volumes:
+      # Монтируем папку html (содержит файлы сборки) внутрь контейнера
+      - ./html:/usr/share/nginx/html:ro
+      # Конфиг nginx уже скопирован внутрь образа (через Dockerfile),
+      # но если хотите обновлять его без пересборки - оставьте эту строку:
+      # - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.sunnyfootball.rule=Host(`sunnyfootball.com`) || Host(`www.sunnyfootball.com`)"
+      - "traefik.http.routers.sunnyfootball.entrypoints=websecure"
+      # Важно: имя myresolver должно совпадать с тем, что мы указали в настройках Traefik (в acme.httpchallenge)
+      - "traefik.http.routers.sunnyfootball.tls.certresolver=myresolver"
+      # Редирект с HTTP на HTTPS
+      - "traefik.http.routers.sunnyfootball-http.rule=Host(`sunnyfootball.com`) || Host(`www.sunnyfootball.com`)"
+      - "traefik.http.routers.sunnyfootball-http.entrypoints=web"
+      - "traefik.http.routers.sunnyfootball-http.middlewares=redirect-to-https"
+      - "traefik.http.middlewares.redirect-to-https.redirectscheme.scheme=https"
+      - "traefik.http.services.sunnyfootball.loadbalancer.server.port=80"
+      - "traefik.docker.network=web"
+
+networks:
+  web:
+    external: true
